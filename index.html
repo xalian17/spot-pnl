@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spot PnL">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Spot PnL</title>
+<style>
+:root{--bg:#11161a;--card:#1b2329;--line:#2d383f;--ink:#eef2f4;--mid:#b9c5cc;--dim:#9fadb6;--up:#6fdca6;--down:#ff8f7d;--spot:#4a8df0;--toros:#d98a1f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark}
+body{font:16px/1.35 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 104px)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.dim{color:var(--dim);font-size:14px}.up{color:var(--up)}.down{color:var(--down)}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0}
+.top{min-height:44px}
+.big{font-size:46px;line-height:1.1;font-weight:650;letter-spacing:-1px}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;margin-top:12px;width:100%;display:block}
+.coin{display:grid;grid-template-columns:1fr 84px 1fr;gap:4px 10px;align-items:center}
+.coin .r{text-align:right}.coin b{font-size:18px}
+.split{display:flex;gap:2px;height:12px;margin:12px 0}
+.split i{display:block;border-radius:4px;min-width:4px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+.num{font-size:20px;font-weight:600}
+.seg{display:flex;gap:6px;margin-top:8px}
+.seg button{flex:1;height:44px;border-radius:10px;text-align:center;color:var(--mid);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--line);color:var(--ink)}
+.btn{height:52px;border-radius:14px;text-align:center;font-weight:650;background:var(--line);width:100%;padding:0 12px}
+.btn.main{background:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.45}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#161d22;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:1fr 72px 1fr;align-items:center;height:68px}
+nav button{height:60px;text-align:center;color:var(--dim);font-size:13px;font-weight:600}
+nav button[aria-current=page]{color:var(--ink)}
+nav svg{display:block;margin:0 auto 4px}
+nav .add{width:54px;height:54px;border-radius:27px;background:var(--ink);color:var(--bg);margin:0 auto}
+nav .add svg{margin:0 auto}
+dialog{border:0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);background:var(--card);color:var(--ink);width:100%;max-width:520px;margin:auto auto 0;border-radius:22px 22px 0 0}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+label{display:block;margin-top:14px;font-size:14px;color:var(--mid)}
+input,select{display:block;width:100%;height:50px;margin-top:6px;border-radius:12px;border:1px solid #485861;background:var(--bg);padding:0 14px;font-size:18px;-webkit-appearance:none;appearance:none}
+[hidden]{display:none!important}
+.err{color:var(--down);min-height:22px;margin:10px 0 0;font-size:14px}
+.chart{position:relative;touch-action:pan-y;margin-top:8px}
+.chart svg{display:block;width:100%;overflow:visible}
+.tip{display:flex;justify-content:space-between;min-height:20px;font-size:14px;color:var(--mid)}
+.log{padding:12px 0;border-top:1px solid var(--line)}.log:first-child{border:0}
+.x{width:44px;height:44px;text-align:center;color:var(--dim);font-size:14px;flex:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav aria-label="Main"><div>
+<button id="tHome"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/></svg>Portfolio</button>
+<button id="tAdd" class="add" aria-label="Add a trade"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M13 5v16M5 13h16"/></svg></button>
+<button id="tLog"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg>Trades</button>
+</div></nav>
+<dialog id="dlg"></dialog>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<script>
+'use strict';
+/* ---------- storage ---------- */
+const KEY='spotpnl.v1', PKEY='spotpnl.prices.v1', DAY=86400000, LEV=3;
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+/* trade: {id,t,coin,type,amt,usd,px}  type: buy | sell | toToros | mark | toSpot */
+const TYPES=['buy','sell','toToros','mark','toSpot'];
+const clean=a=>(Array.isArray(a)?a:[]).filter(e=>e&&TYPES.includes(e.type)&&/^[A-Z0-9]{1,12}$/.test(e.coin)&&[e.t,e.usd].every(Number.isFinite)&&e.usd>=0
+ &&(e.type==='mark'||e.amt>0)&&(e.type!=='mark'||e.px>0)).map(e=>({id:String(e.id),t:e.t,coin:e.coin,type:e.type,amt:+e.amt||0,usd:+e.usd,px:+e.px||0}));
+let trades=clean(read(KEY,[])), prices=read(PKEY,{}), view={tab:'home',coin:null,range:'1M'}, online=null, charts={};
+
+/* ---------- position math ---------- */
+function replay(list){ // list = one coin's trades
+ const s={qty:0,cost:0,paid:0,out:0,tor:null,used:false,bad:false};
+ const cut=a=>{if(a>s.qty*(1+1e-6)+1e-9){s.bad=true}const f=s.qty>0?Math.min(1,a/s.qty):0;s.cost*=1-f;s.qty=Math.max(0,s.qty-a);if(s.qty<1e-9){s.qty=0;s.cost=0}};
+ for(const e of [...list].sort((a,b)=>a.t-b.t||(+a.id)-(+b.id))){
+  if(e.type==='buy'){if(!s.qty&&!s.tor)s.used=false;s.qty+=e.amt;s.cost+=e.usd;s.paid+=e.usd}
+  else if(e.type==='sell'){cut(e.amt);s.out+=e.usd}
+  else if(e.type==='toToros'){if(s.used)s.bad=true;cut(e.amt);s.tor={v:e.usd,p:e.usd/e.amt};s.used=true}
+  else if(e.type==='mark'){if(s.tor)s.tor={v:e.usd,p:e.px,real:true};else s.bad=true}
+  else if(e.type==='toSpot'){if(!s.tor)s.bad=true;s.tor=null;s.qty+=e.amt;s.cost+=e.usd}
+ }
+ return s;
+}
+const toros=(s,p)=>s.tor?s.tor.v*Math.pow(p/s.tor.p,LEV):0;
+const pnlAt=(s,p)=>s.qty*p+toros(s,p)+s.out-s.paid;
+const of=c=>trades.filter(e=>e.coin===c);
+const coins=()=>[...new Set(trades.map(e=>e.coin))];
+function pos(c){
+ const s=replay(of(c)),q=prices[c],p=q&&q.p;
+ const r={c,s,p,open:q&&q.o,ok:!!p};
+ if(p){r.spot=s.qty*p;r.tor=toros(s,p);r.val=r.spot+r.tor;r.pnl=pnlAt(s,p);r.pct=s.paid?r.pnl/s.paid*100:0;
+  r.d1=r.open?(p/r.open-1)*100:null;
+  if(r.open){const y=replay(of(c).filter(e=>e.t<Math.floor(Date.now()/DAY)*DAY));r.today=r.pnl-pnlAt(y,r.open)}}
+ return r;
+}
+/* ---------- prices: Coinbase, then Kraken ---------- */
+const RANGES={'1D':[900,96],'1W':[3600,168],'1M':[21600,120],'6M':[86400,180]};
+async function get(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);try{const r=await fetch(u,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
+async function candles(c,gran,n){ // -> [[ms,open,close],...] oldest first
+ try{const j=await get(`https://api.exchange.coinbase.com/products/${c}-USD/candles?granularity=${gran}`);
+  if(!Array.isArray(j)||!j.length)throw Error('empty');
+  return j.map(k=>[k[0]*1000,+k[3],+k[4]]).sort((a,b)=>a[0]-b[0]).slice(-n);
+ }catch(e){const g={900:15,3600:60,21600:240,86400:1440}[gran];
+  const j=await get(`https://api.kraken.com/0/public/OHLC?pair=${c==='BTC'?'XBT':c}USD&interval=${g}`);
+  if(j.error&&j.error.length)throw Error(j.error[0]);
+  const k=Object.entries(j.result).find(x=>x[0]!=='last')[1];
+  return k.map(k=>[k[0]*1000,+k[1],+k[4]]).slice(-(g===240?Math.round(n*1.5):n));}
+}
+async function load(c){
+ const d=await candles(c,86400,180);let p=d[d.length-1][2];
+ try{const t=await get(`https://api.exchange.coinbase.com/products/${c}-USD/ticker`);if(+t.price>0)p=+t.price}catch(e){}
+ const last=d[d.length-1],today=Math.floor(Date.now()/DAY)*DAY;
+ prices[c]={p,o:last[0]>=today?last[1]:last[2],d,t:Date.now()};
+}
+let busy=false;
+async function refresh(){
+ const cs=coins();if(busy||!cs.length)return;busy=true;
+ const r=await Promise.allSettled(cs.map(load));online=r.every(x=>x.status==='fulfilled');
+ if(!write(PKEY,prices)){/* price cache is optional */}
+ busy=false;if(!touching)draw();
+}
+async function loadRange(c,r){const k=c+r;const h=charts[k];if(h&&Date.now()-h.t<60000)return;
+ try{const d=await candles(c,...RANGES[r]);charts[k]={t:Date.now(),d}}catch(e){charts[k]={t:Date.now(),d:h?h.d:null,fail:true}}
+ if(view.coin===c&&view.range===r&&!touching)draw();}
+
+/* ---------- formatting ---------- */
+const nf=(n,d)=>Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const usd=n=>'$'+nf(n,Math.abs(n)<100&&n!==0?2:0);
+const price=n=>'$'+nf(n,n<1?5:n<10000?2:0);
+const sgn=n=>(n<0?'-':'+')+usd(n);
+const pct=n=>(n<0?'-':'+')+nf(n,2)+'%';
+const cls=n=>n<0?'down':'up';
+const amt=n=>(+n.toFixed(6)).toLocaleString('en-US',{maximumFractionDigits:6});
+const when=(t,h)=>new Date(t).toLocaleString('en-US',h?{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric'});
+const $=id=>document.getElementById(id);
+
+/* ---------- charts ---------- */
+let live=[];let touching=false;
+function spark(d,w,h){if(!d||d.length<2)return '';const v=d.map(x=>x[1]),a=Math.min(...v),b=Math.max(...v),k=b-a||1;
+ return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill="none" stroke="#b9c5cc" stroke-width="2" stroke-linejoin="round" d="M${v.map((y,i)=>(2+i*(w-4)/(v.length-1)).toFixed(1)+' '+(h-3-(y-a)/k*(h-6)).toFixed(1)).join('L')}"/></svg>`}
+function chart(id,d,o){ // d=[[ms,value]] ; o:{h,fmt,zero,ref,refLabel,hours,label}
+ live.push({id,d,o});return `<div class="chart" id="${id}"></div>`}
+function paint(){for(const {id,d,o} of live){const el=$(id);if(!el)continue;
+ const W=el.clientWidth||340,H=o.h||170,padR=0,vals=d.map(x=>x[1]);
+ let a=Math.min(...vals),b=Math.max(...vals);if(o.zero){a=Math.min(a,0);b=Math.max(b,0)}
+ const near=o.ref&&o.ref>a-(b-a)*.6&&o.ref<b+(b-a)*.6;if(near){a=Math.min(a,o.ref);b=Math.max(b,o.ref)}
+ const m=(b-a)*.08||Math.abs(b)*.01||1;a-=m;b+=m;
+ const x=i=>i*(W-padR)/(d.length-1),y=v=>H-(v-a)/(b-a)*H;
+ const line='M'+d.map((p,i)=>x(i).toFixed(1)+' '+y(p[1]).toFixed(1)).join('L');
+ const base=o.zero?y(0):H,ref=o.zero?0:near?o.ref:null;
+ const tip0=`<span>${when(d[0][0])} to now</span><span>Low ${o.fmt(Math.min(...vals))} &nbsp;High ${o.fmt(Math.max(...vals))}</span>`;
+ el.innerHTML=`<div class="tip">${tip0}</div><svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.label}">
+ <path d="${line}L${W} ${base}L0 ${base}Z" fill="#4a8df0" opacity=".13"/>
+ ${ref!==null?`<line x1="0" x2="${W}" y1="${y(ref)}" y2="${y(ref)}" stroke="#7d8d97" stroke-width="1" stroke-dasharray="4 4"/>`:''}
+ <path d="${line}" fill="none" stroke="#4a8df0" stroke-width="2" stroke-linejoin="round"/>
+ ${ref!==null&&!o.zero?`<text x="0" y="${Math.max(14,y(ref)-6)}" fill="#eef2f4" font-size="13" paint-order="stroke" stroke="#1b2329" stroke-width="4">${o.refLabel}</text>`:''}
+ <g class="cx" visibility="hidden"><line y1="0" y2="${H}" stroke="#b9c5cc"/><circle r="5" fill="#4a8df0" stroke="#1b2329" stroke-width="2"/></g></svg>`;
+ const svg=el.querySelector('svg'),g=el.querySelector('.cx'),tip=el.querySelector('.tip');
+ const move=e=>{const r=svg.getBoundingClientRect(),i=Math.max(0,Math.min(d.length-1,Math.round((e.clientX-r.left)/r.width*(d.length-1))));
+  g.setAttribute('visibility','visible');g.children[0].setAttribute('x1',x(i));g.children[0].setAttribute('x2',x(i));g.children[1].setAttribute('cx',x(i));g.children[1].setAttribute('cy',y(d[i][1]));
+  tip.innerHTML=`<span>${when(d[i][0],o.hours)}</span><span>${o.fmt(d[i][1])}</span>`};
+ const end=()=>{touching=false;g.setAttribute('visibility','hidden');tip.innerHTML=tip0};
+ svg.onpointerdown=e=>{touching=true;move(e)};svg.onpointermove=move;svg.onpointerleave=svg.onpointerup=svg.onpointercancel=end;
+}}
+function history(){ // total PnL at each daily close, last 30 days
+ const cs=coins();if(!cs.length||!cs.every(c=>prices[c]&&prices[c].d))return [];
+ const first=Math.min(...trades.map(e=>e.t)),today=Math.floor(Date.now()/DAY)*DAY,out=[];
+ for(let day=today-29*DAY;day<today;day+=DAY){if(day+DAY<=first)continue;let sum=0,ok=true;
+  for(const c of cs){const k=prices[c].d.find(x=>x[0]===day),l=of(c).filter(e=>e.t<day+DAY);if(!l.length)continue;if(!k){ok=false;break}sum+=pnlAt(replay(l),k[2])}
+  if(ok)out.push([day+DAY-1,sum]);}
+ out.push([Date.now(),cs.reduce((a,c)=>a+pnlAt(replay(of(c)),prices[c].p),0)]);return out;
+}
+/* ---------- screens ---------- */
+function status(){const t=coins().map(c=>prices[c]&&prices[c].t).filter(Boolean);if(!t.length)return online===false?'No price connection':coins().length?'Loading prices':'';
+ return (online===false?'Offline, prices from ':'Updated ')+new Date(Math.min(...t)).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+function split(spot,tor){const all=spot+tor;return `<div class="split" aria-hidden="true">${spot>0?`<i style="flex:${spot/all};background:var(--spot)"></i>`:''}${tor>0?`<i style="flex:${tor/all};background:var(--toros)"></i>`:''}</div>
+ <div class="row"><div><div class="dim"><span class="dot" style="background:var(--spot)"></span>Spot</div><div class="num">${usd(spot)}</div></div><div style="text-align:right"><div class="dim"><span class="dot" style="background:var(--toros)"></span>Toros 3x</div><div class="num">${usd(tor)}</div></div></div>`}
+function home(){
+ const ps=coins().map(pos);
+ if(!ps.length)return `<div class="row top"><h1>Portfolio</h1></div><div class="card" style="padding:28px 20px"><h2>No trades yet</h2><p class="dim" style="font-size:16px">Add your first buy with the coin, the amount and what you paid.</p><button class="btn main" data-act="buy">Add a buy</button><button class="btn" style="margin-top:10px" data-act="import">Restore a backup</button></div>`;
+ const good=ps.filter(p=>p.ok),sum=k=>good.reduce((a,p)=>a+(p[k]||0),0),paid=good.reduce((a,p)=>a+p.s.paid,0),pnl=sum('pnl'),today=sum('today'),h=history();
+ const held=ps.filter(p=>!p.ok||p.val>0.005).sort((a,b)=>(b.val||0)-(a.val||0)),done=ps.filter(p=>p.ok&&p.val<=0.005);
+ const missing=ps.length-good.length;
+ return `<div class="row top"><h1>Portfolio</h1><span class="dim">${status()}</span></div>
+ <div class="dim" style="margin-top:8px">Total PnL</div>
+ <div class="big ${cls(pnl)}">${good.length?sgn(pnl):'...'}</div>
+ ${good.length?`<div class="row" style="margin-top:4px"><span class="${cls(pnl)}">${pct(paid?pnl/paid*100:0)}</span><span class="dim">Today <span class="${cls(today)}">${sgn(today)}</span></span></div>`:''}
+ ${missing&&online!==null?`<p class="down" style="font-size:14px">Total leaves out ${ps.filter(p=>!p.ok).map(p=>p.c).join(', ')}: no price.</p>`:''}
+ ${h.length>2?`<div class="card"><h2>PnL, last ${Math.min(30,h.length)} days</h2>${chart('hc',h,{h:130,fmt:sgn,zero:true,label:'Line chart of total PnL by day'})}</div>`:''}
+ ${good.length&&sum('val')>0?`<div class="card"><div class="row"><h2>Holdings</h2><span class="num">${usd(sum('val'))}</span></div>${split(sum('spot'),sum('tor'))}</div>`:''}
+ ${held.map(card).join('')}${done.length?`<div class="dim" style="margin-top:20px">Closed</div>${done.map(card).join('')}`:''}`;
+}
+function card(p){return `<button class="card coin" data-coin="${p.c}"><b>${p.c}</b><span style="grid-row:span 3">${p.ok?spark((prices[p.c].d||[]).slice(-30).map(k=>[k[0],k[2]]),84,40):''}</span><b class="r">${p.ok?usd(p.val):'...'}</b>
+ <span>${p.ok?price(p.p):'No price'}</span><span class="r dim">${p.s.qty||!p.s.tor?amt(p.s.qty)+' '+p.c:''}${p.s.tor?(p.s.qty?' + ':'')+'3x':''}</span>
+ <span class="${cls(p.d1||0)}">${p.d1!=null?`<span class="dim">D1</span> ${pct(p.d1)}`:''}</span><span class="r ${p.ok?cls(p.pnl):''}">${p.ok?`<span class="dim">PnL</span> ${sgn(p.pnl)}`:''}</span></button>`}
+function detail(c){
+ const p=pos(c),s=p.s,h=charts[c+view.range],d=h&&h.d;
+ const move=d&&d.length>1?(p.p/d[0][1]-1)*100:null,avg=s.qty?s.cost/s.qty:0;
+ return `<div class="row top"><button data-act="back" style="height:44px;padding-right:20px;color:var(--mid)">Back</button><span class="dim">${status()}</span></div>
+ <div class="row"><div><h1>${c}</h1><div class="big" style="font-size:36px">${p.ok?price(p.p):'...'}</div></div><div style="text-align:right"><div class="dim">D1</div><div class="num ${cls(p.d1||0)}">${p.d1!=null?pct(p.d1):'...'}</div></div></div>
+ <div class="card">${d?chart('dc',d.map(k=>[k[0],k[2]]),{h:180,fmt:price,ref:avg||null,refLabel:'Avg buy '+price(avg),hours:view.range!=='6M',label:c+' price chart, '+view.range}):`<div class="dim" style="height:200px;display:grid;place-items:center">${h&&h.fail?'Chart did not load':'Loading chart'}</div>`}
+ <div class="seg">${Object.keys(RANGES).map(r=>`<button data-range="${r}" aria-pressed="${r===view.range}">${r}</button>`).join('')}</div>
+ ${move!=null&&view.range!=='1D'?`<div class="row" style="margin-top:8px"><span class="dim">${view.range} change</span><span class="${cls(move)}">${pct(move)}</span></div>`:''}</div>
+ ${p.ok?`<div class="card"><div class="row"><h2>Total PnL</h2><span class="num ${cls(p.pnl)}">${sgn(p.pnl)} (${pct(p.pct)})</span></div></div>
+ <div class="card"><div class="row"><h2>Holdings</h2><span class="num">${usd(p.val)}</span></div>${p.val>0?split(p.spot,p.tor):''}
+ <div class="row dim" style="margin-top:6px"><span>${amt(s.qty)} ${c}</span>${s.tor?`<button data-act="mark" style="min-height:44px;color:var(--mid);text-decoration:underline">Estimate. Set real balance</button>`:''}</div></div>`:''}
+ <div class="two"><button class="btn main" data-act="buy">Buy</button><button class="btn" data-act="sell" ${s.qty?'':'disabled'}>Sell</button></div>
+ ${['BTC','ETH','SOL'].includes(c)&&(s.tor||(!s.used&&s.qty))?`<button class="btn" style="margin-top:10px" data-act="${s.tor?'toSpot':'toToros'}">${s.tor?'Move Toros to spot':'Move 30% to Toros 3x'}</button>`:''}`;
+}
+const NAMES={buy:'Buy',sell:'Sell',toToros:'Spot to Toros 3x',mark:'Toros balance set',toSpot:'Toros to spot'};
+function logView(){const l=[...trades].sort((a,b)=>b.t-a.t||(+b.id)-(+a.id));
+ return `<div class="row top"><h1>Trades</h1></div>${l.length?`<div class="card">${l.map(e=>`<div class="row log"><div><div>${NAMES[e.type]} ${e.coin}</div><div class="dim">${when(e.t)}${e.amt?', '+amt(e.amt)+' '+e.coin:''}</div></div><div class="row" style="gap:4px"><span>${usd(e.usd)}</span><button class="x" data-del="${e.id}" aria-label="Delete this trade">Delete</button></div></div>`).join('')}</div>`:'<p class="dim">Nothing logged yet.</p>'}
+ <div class="card"><h2>Backup</h2><p class="dim">Trades are saved only on this phone. Save a copy after you log a trade.</p><div class="two"><button class="btn main" data-act="export" ${l.length?'':'disabled'}>Save backup</button><button class="btn" data-act="import">Restore</button></div></div>`}
+function draw(){live=[];$('app').innerHTML=view.coin?detail(view.coin):view.tab==='log'?logView():home();
+ $('tHome').toggleAttribute('aria-current',false);$('tLog').toggleAttribute('aria-current',false);$(view.tab==='log'?'tLog':'tHome').setAttribute('aria-current','page');paint();
+ if(view.coin)loadRange(view.coin,view.range);}
+function go(v){Object.assign(view,v);draw();scrollTo(0,0)}
+
+/* ---------- forms ---------- */
+const local=d=>new Date(d-new Date(d).getTimezoneOffset()*60000).toISOString().slice(0,10);
+const num=v=>{const n=parseFloat(String(v).replace(/[$,\s]/g,''));return Number.isFinite(n)?n:NaN};
+function form(type){
+ const c=view.coin,p=c&&pos(c),d=$('dlg');let f={title:'',a:'',u:'',al:'',ul:'',note:''};
+ const fix=n=>n>0?String(+n.toFixed(8)):'';const two=n=>n>0?n.toFixed(2):'';
+ if(type==='buy')f={title:'Buy',al:'Amount of coin',ul:'Total paid, USD'};
+ if(type==='sell')f={title:'Sell '+c,al:`Amount of ${c} (you hold ${amt(p.s.qty)})`,ul:'Total received, USD',a:fix(p.s.qty),u:two(p.spot)};
+ if(type==='toToros')f={title:`Move ${c} to Toros 3x`,al:`Amount of ${c} (30% filled in)`,ul:'USD value that went in',a:fix(p.s.qty*.3),u:two(p.spot*.3)};
+ if(type==='toSpot')f={title:'Move Toros to spot',al:`Amount of ${c} you got back`,ul:'USD value that came out',a:p.ok?fix(p.tor/p.p):'',u:two(p.tor)};
+ if(type==='mark')f={title:'Toros balance now',ul:'USD value shown on Toros',u:two(p.tor)};
+ d.innerHTML=`<form novalidate><h1>${f.title}</h1>
+ ${type==='buy'?`<label>Coin<input name="coin" value="${c||''}" placeholder="BTC, ETH, SOL or any ticker" autocapitalize="characters" autocomplete="off"></label>`:''}
+ ${type!=='mark'?`<label>${f.al}<input name="amt" inputmode="decimal" autocomplete="off" value="${f.a||''}"></label>`:''}
+ <label>${f.ul}<input name="usd" inputmode="decimal" autocomplete="off" value="${f.u||''}"></label>
+ ${type!=='mark'?`<label>Date<input name="date" type="date" value="${local(Date.now())}" max="${local(Date.now())}"></label>`:''}
+ <p class="err" role="alert"></p><div class="two"><button type="button" class="btn" data-close>Cancel</button><button class="btn main">Save</button></div></form>`;
+ const F=d.querySelector('form'),err=m=>{d.querySelector('.err').textContent=m};
+ if(F.amt&&F.usd&&type!=='buy'&&p&&p.ok)F.amt.oninput=()=>{const n=num(F.amt.value);if(n>0)F.usd.value=(n*p.p).toFixed(2)};
+ F.onsubmit=async ev=>{ev.preventDefault();
+  const coin=type==='buy'?F.coin.value.trim().toUpperCase():c,u=num(F.usd.value),a=type==='mark'?0:num(F.amt.value);
+  if(!/^[A-Z0-9]{1,12}$/.test(coin))return err('Enter a ticker, like ETH.');
+  if(type!=='mark'&&!(a>0))return err('Enter an amount above 0.');
+  if(!(u>0))return err('Enter a USD value above 0.');
+  const now=Date.now();let t=now;
+  if(type!=='mark'&&F.date.value!==local(now)){t=new Date(F.date.value+'T12:00:00').getTime();if(!Number.isFinite(t)||t>now)return err('Pick a valid date.')}
+  if(type==='mark'&&!p.ok)return err('Needs a live price first.');
+  const e={id:String(now),t,coin,type,amt:a,usd:u,px:type==='mark'?p.p:0};
+  if(replay([...of(coin),e]).bad)return err(type==='sell'||type==='toToros'?'That is more than you held on that date.':'That does not fit your other trades on that date.');
+  if(type==='buy'&&!prices[coin]){err('Checking '+coin+'...');try{await load(coin)}catch(x){if(!['BTC','ETH','SOL'].includes(coin)&&navigator.onLine)return err('No USD price found for '+coin+'.')}}
+  const next=[...trades,e];if(!write(KEY,next))return err('This browser would not save it. Check private browsing.');
+  trades=next;write(PKEY,prices);d.close();if(type==='buy'&&!view.coin)view.tab='home';draw();refresh();
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+ };
+ d.showModal();
+}
+function ask(title,text,yes,fn){const d=$('dlg');d.innerHTML=`<h1>${title}</h1><p>${text}</p><div class="two"><button class="btn" data-close>Cancel</button><button class="btn main" id="yes">${yes}</button></div>`;$('yes').onclick=()=>{d.close();fn()};d.showModal()}
+const say=(t,x)=>{const d=$('dlg');d.innerHTML=`<h1>${t}</h1><p>${x}</p><button class="btn main" data-close>OK</button>`;d.showModal()};
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const x=b.dataset;
+ if('close' in x)return $('dlg').close();
+ if(x.coin)return go({coin:x.coin});
+ if(x.range){view.range=x.range;return draw()}
+ if(x.del)return ask('Delete this trade?','Your PnL will change. This cannot be undone.','Delete',()=>{const n=trades.filter(e=>e.id!==x.del),c=trades.find(e=>e.id===x.del).coin;
+  if(replay(n.filter(e=>e.coin===c)).bad)return say('Not deleted','A later trade depends on this one. Delete the later one first.');if(write(KEY,n)){trades=n;draw()}});
+ if(x.act==='back')return go({coin:null});
+ if(x.act==='export'){const u=URL.createObjectURL(new Blob([JSON.stringify(trades,null,1)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='spot-pnl-backup-'+local(Date.now())+'.json';l.click();return setTimeout(()=>URL.revokeObjectURL(u),5000)}
+ if(x.act==='import')return $('file').click();
+ if(x.act)form(x.act);
+});
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let n=[];try{n=clean(JSON.parse(await f.text()))}catch(x){}
+ if(!n.length)return say('Not restored','That file has no trades in it.');
+ ask('Replace your trades?',`The backup has ${n.length} trades. It replaces the ${trades.length} on this phone.`,'Replace',()=>{if(write(KEY,n)){trades=n;go({tab:'home',coin:null});refresh()}})};
+$('tHome').onclick=()=>go({tab:'home',coin:null});$('tLog').onclick=()=>go({tab:'log',coin:null});$('tAdd').onclick=()=>form('buy');
+addEventListener('resize',paint);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+setInterval(()=>{if(!document.hidden)refresh()},30000);
+draw();refresh();
+</script>
+</body>
+</html>
