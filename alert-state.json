@@ -1,9 +1,9 @@
 {
- "day": "2026-12-28",
- "saved": 1798528732310,
+ "day": "2026-12-29",
+ "saved": 1798612950293,
  "coins": {
-  "BTC": "above",
-  "ETH": "above",
-  "SOL": "above"
+  "BTC": "under",
+  "ETH": "under",
+  "SOL": "under"
  }
 }
