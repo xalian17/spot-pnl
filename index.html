@@ -347,7 +347,7 @@ function detail(c){
  <button class="btn" style="margin-top:10px" data-act="perp">Open a perp</button>`;
 }
 const NAMES={buy:'Buy',sell:'Sell',toToros:'Spot to Toros',torBuy:'Buy Toros',torSell:'Sell Toros',mark:'Toros balance set',toSpot:'Toros to spot',perpOpen:'Open perp',perpClose:'Close perp'};
-const row=(e,del)=>`<div class="row log"><div><div>${NAMES[e.type]} ${e.coin}</div><div class="dim">${when(e.t)}${e.amt?', '+amt(e.amt)+' '+e.coin:''}${e.type==='perpOpen'?', '+side(e)+' at '+price(e.px):e.lev?', '+token(e.coin,e.lev):''}</div></div><div class="row" style="gap:4px"><span class="${e.type==='perpClose'?cls(e.pnl):''}">${e.type==='perpClose'?sgn(e.pnl):usd(e.usd)}</span>${del?`<button class="x" data-del="${e.id}" aria-label="Delete this trade">Delete</button>`:''}</div></div>`;
+const row=(e,del)=>`<div class="row log"><div><div>${NAMES[e.type]} ${e.coin}</div><div class="dim">${when(e.t)}${e.amt?', '+amt(e.amt)+' '+e.coin:''}${['buy','sell'].includes(e.type)&&e.amt?' at '+price(e.usd/e.amt):''}${e.type==='perpOpen'?', '+side(e)+' at '+price(e.px):e.lev?', '+token(e.coin,e.lev):''}</div></div><div class="row" style="gap:4px"><span class="${e.type==='perpClose'?cls(e.pnl):''}">${e.type==='perpClose'?sgn(e.pnl):usd(e.usd)}</span>${del?`<button class="x" data-del="${e.id}" aria-label="Delete this trade">Delete</button>`:''}</div></div>`;
 function logView(){return `<div class="row top"><h1>Trades</h1></div>
  ${[...db.cycles].reverse().map(c=>{const l=byTime(mine(c)).reverse();return `<div class="card"><div class="row"><h2>Cycle ${c.id}</h2><span class="dim">${c.end?'Locked':'Open'}</span></div>${l.length?l.map(e=>row(e,!c.end)).join('').replace('class="row log"','class="row log" style="border:0"'):'<p class="dim">Nothing logged yet.</p>'}</div>`}).join('')||'<p class="dim">Nothing logged yet.</p>'}
  <div class="card"><h2>Backup</h2><p class="dim">Trades are saved only on this phone. Save a copy after you log a trade.</p><div class="two"><button class="btn main" data-act="export" ${db.cycles.length?'':'disabled'}>Save backup</button><button class="btn" data-act="import">Restore</button></div></div>`}
@@ -384,15 +384,19 @@ function trade(type){ // spot and Toros forms
   toToros:[`Move ${c} to Toros`,`Amount of ${c} (30% filled in)`,'USD value that went in',p&&fix(p.s.qty*.3),p&&two(p.spot*.3)],
   toSpot:['Move Toros to spot',`Amount of ${c} you got back`,'USD value that came out',p&&p.ok?fix(p.tor/p.p):'',p&&two(p.tor)],
   torSell:['Sell Toros to cash','','USD you got back','',p&&two(p.tor)],
-  mark:['Toros balance now','','USD value shown on Toros','',p&&two(p.tor)]}[type],mark=type==='mark',bare=mark||type==='torSell',into=type==='toToros';
- const F=sheet(f[0],(type==='buy'?input('Coin','coin',c||'',TICK):'')+(mark?'':dateIn({buy:'Buy',sell:'Sell',torSell:'Sell'}[type]||'Move'))+(into?levIn(c)+sig(c,c):'')+(bare?'':input(f[1],'amt',f[3]||''))+input(f[2],'usd',f[4]||'')+(into?tokIn:''),'Save',async(F,err)=>{
+  mark:['Toros balance now','','USD value shown on Toros','',p&&two(p.tor)]}[type],mark=type==='mark',bare=mark||type==='torSell',into=type==='toToros',sell=type==='sell';
+ const F=sheet(f[0],(type==='buy'?input('Coin','coin',c||'',TICK):'')+(mark?'':dateIn({buy:'Buy',sell:'Sell',torSell:'Sell'}[type]||'Move'))+(into?levIn(c)+sig(c,c):'')+(bare?'':input(f[1],'amt',f[3]||''))+(sell?input(`Sell price per ${c}, USD`,'px',p&&p.ok?String(+p.p.toFixed(6)):''):'')+input(f[2],'usd',f[4]||'')+(sell?'<div class="row" style="margin-top:14px"><span class="dim" id="gainL"></span><b id="gain"></b></div>':'')+(into?tokIn:''),'Save',async(F,err)=>{
   if(adding)return;const coin=type==='buy'?F.coin.value.trim().toUpperCase():c,u=num(F.usd.value),a=bare?0:num(F.amt.value);
   if(!bare&&!(a>0))return err('Enter an amount above 0.');if(!(u>0))return err('Enter a USD value above 0.');if(mark&&!p.ok)return err('Needs a live price first.');
   const t=mark?Date.now():stamp(F,err);if(!t)return;
   adding=true;try{if(type==='buy'&&!await coinOk(coin,err))return;let x={};if(into||mark){x=await tokOk(coin,into?+F.lev.value:p.s.tor.lev,into?F.tok.value:'',u,t,err);if(!x)return;if(mark)delete x.lev}
    add({t,coin,type,amt:a,usd:u,px:mark?p.p:0,...x},err)}finally{adding=false}});
  if(into)label(c);
- if(['sell','toToros'].includes(type)&&p&&p.ok)F.amt.oninput=()=>{const n=num(F.amt.value);if(n>0)F.usd.value=(n*p.p).toFixed(2)};
+ if(into&&p&&p.ok)F.amt.oninput=()=>{const n=num(F.amt.value);if(n>0)F.usd.value=(n*p.p).toFixed(2)};
+ if(sell&&p){ // amount x price = total. Change the total and the price follows.
+  const gain=()=>{const n=num(F.amt.value),u=num(F.usd.value),ok=n>0&&u>0&&n<=p.s.qty*(1+1e-6)&&p.s.cost>0,g=ok?u-p.s.cost*Math.min(1,n/p.s.qty):0;$('gainL').textContent=ok?`${g<0?'Loss':'Gain'} vs your ${price(p.s.cost/p.s.qty)} avg buy`:'';$('gain').textContent=ok?sgn(g):'';$('gain').className=cls(g)};
+  F.amt.oninput=F.px.oninput=()=>{const n=num(F.amt.value),x=num(F.px.value);F.usd.value=n>0&&x>0?(n*x).toFixed(2):'';gain()};
+  F.usd.oninput=()=>{const n=num(F.amt.value),u=num(F.usd.value);if(n>0&&u>0)F.px.value=String(+(u/n).toFixed(u/n<1?8:4));gain()};gain()}
 }
 const levIn=(c,on)=>{const l=Object.keys(TOROS[c]||{}).map(Number),d=l.includes(on)?on:l.includes(3)?3:l[l.length-1];return `<label>Leverage<select name="lev">${l.map(n=>`<option value="${n}" ${n===d?'selected':''}>${n}x (${token(c,n)})</option>`).join('')}</select></label>`};
 const tokIn=input('Tokens you received (optional, most accurate)','tok');
