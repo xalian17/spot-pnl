@@ -80,7 +80,7 @@ select{padding-right:44px;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 <script>
 'use strict';
 /* ---------- storage ---------- */
-const KEY='spotpnl.v2', OLD='spotpnl.v1', PKEY='spotpnl.prices.v1', TKEY='spotpnl.top', DAY=86400000;
+const KEY='spotpnl.v2', OLD='spotpnl.v1', PKEY='spotpnl.prices.v1', TKEY='spotpnl.top', UKEY='spotpnl.undo', DAY=86400000;
 /* Toros bull tokens on Arbitrum: contract by coin and leverage. Fee is charged on each buy and each sell. */
 const TOROS={BTC:{1:'0x326e1c8b9cb088cbbeb5440bd0ebaac0d0607538',2:'0xe3254397f5d9c0b69917ebb49b49e103367b406f',3:'0xad38255febd566809ae387d5be66ecd287947cb9',4:'0xd49d22f2a2f05b2088fd42503409e430a8a7d827'},
  ETH:{1:'0x11f0fd32f8b6db76067d710582b4b4739ad49a75',2:'0x696f6d66c2da2aa4a400a4317eec8da88f7a378c',3:'0xf715724abba480d4d45f4cb52bef5ce5e3513ccc'},
@@ -350,7 +350,8 @@ const NAMES={buy:'Buy',sell:'Sell',toToros:'Spot to Toros',torBuy:'Buy Toros',to
 const row=(e,del)=>`<div class="row log"><div><div>${NAMES[e.type]} ${e.coin}</div><div class="dim">${when(e.t)}${e.amt?', '+amt(e.amt)+' '+e.coin:''}${['buy','sell'].includes(e.type)&&e.amt?' at '+price(e.usd/e.amt):''}${e.type==='perpOpen'?', '+side(e)+' at '+price(e.px):e.lev?', '+token(e.coin,e.lev):''}</div></div><div class="row" style="gap:4px"><span class="${e.type==='perpClose'?cls(e.pnl):''}">${e.type==='perpClose'?sgn(e.pnl):usd(e.usd)}</span>${del?`<button class="x" data-del="${e.id}" aria-label="Delete this trade">Delete</button>`:''}</div></div>`;
 function logView(){return `<div class="row top"><h1>Trades</h1></div>
  ${[...db.cycles].reverse().map(c=>{const l=byTime(mine(c)).reverse();return `<div class="card"><div class="row"><h2>Cycle ${c.id}</h2><span class="dim">${c.end?'Locked':'Open'}</span></div>${l.length?l.map(e=>row(e,!c.end)).join('').replace('class="row log"','class="row log" style="border:0"'):'<p class="dim">Nothing logged yet.</p>'}</div>`}).join('')||'<p class="dim">Nothing logged yet.</p>'}
- <div class="card"><h2>Backup</h2><p class="dim">Trades are saved only on this phone. Save a copy after you log a trade.</p><div class="two"><button class="btn main" data-act="export" ${db.cycles.length?'':'disabled'}>Save backup</button><button class="btn" data-act="import">Restore</button></div></div>`}
+ <div class="card"><h2>Backup</h2><p class="dim">Trades are saved only on this phone. Save a copy after you log a trade.</p><div class="two"><button class="btn main" data-act="export" ${db.cycles.length?'':'disabled'}>Save backup</button><button class="btn" data-act="import">Restore</button></div></div>
+ ${db.cycles.length||undoOf()?`<div class="card"><h2>Reset</h2><p class="dim">Erase everything, or erase only what came after a date.</p><div class="two"><button class="btn" data-act="resetTo" ${db.cycles.length?'':'disabled'}>Reset to date</button><button class="btn" style="color:var(--down)" data-act="resetAll" ${db.cycles.length?'':'disabled'}>Reset all</button></div>${undoOf()?`<button class="btn" style="margin-top:10px" data-act="undoReset">Undo reset from ${when(undoOf().at,true)}</button>`:''}</div>`:''}`}
 function draw(){charted=[];$('app').innerHTML=view.coin?detail(view.coin):view.tab==='log'?logView():home();
  $('tHome').removeAttribute('aria-current');$('tLog').removeAttribute('aria-current');$(view.tab==='log'?'tLog':'tHome').setAttribute('aria-current','page');paint();
  if(view.coin)loadRange(view.coin,view.range);}
@@ -441,6 +442,20 @@ function closeCycle(){const c=cur(),l=mine(),r=calc(l,live,torNow);if(!c||r.open
   const end=Math.max(Date.now(),...l.map(e=>e.t)),h=history(c).filter(p=>p[0]<end),first=Math.min(...l.map(e=>e.t));
   if(save({...db,cycles:db.cycles.map(x=>x===c?{...x,start:Math.min(x.start,first),end,pnl:r.pnl,sp:r.sp,tp:r.tp,pp:r.pp,curve:[...(h.length?h:[[first,0]]),[end,r.pnl]]}:x)}))go({tab:'home',coin:null})})}
 function reopen(){const c=[...db.cycles].reverse().find(x=>x.end);if(!c||cur())return;ask(`Reopen Cycle ${c.id}?`,'Use this if you closed it by mistake. Your trades come back unlocked.','Reopen',()=>{if(save({...db,cycles:db.cycles.map(x=>x===c?{id:x.id,start:x.start,bag:x.bag,end:null}:x)})){draw();refresh()}})}
+/* ---------- reset: the data from before the last reset is kept so it can be undone ---------- */
+const undoOf=()=>{const u=read(UKEY,null);return u&&fin(u.at)&&u.db?u:null};
+const many=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+function resetWith(n){if(!write(UKEY,{at:Date.now(),db})||!save(n)){say('Not reset','This browser would not save it. Nothing was erased.');return}$('dlg').close();go({tab:'home',coin:null,curve:'cyc'});refresh()}
+function resetAll(){const p=closedPnl(),c=db.cycles.filter(x=>x.end).length;ask('Reset everything?',`This erases ${many(db.trades.length,'trade')} and ${many(db.cycles.length,'cycle')} on this phone${c?`, including ${sgn(p)} locked from past cycles`:''}. Your total PnL starts again at $0. You can undo it from the Trades page.`,'Reset all',()=>resetWith({cycles:[],trades:[]}))}
+function upTo(T){ // everything as of time T: later trades go, later cycles go, a cycle closed after T opens again
+ const trades=db.trades.filter(e=>e.t<T),cycles=db.cycles.filter(c=>c.start<T||trades.some(e=>e.cyc===c.id)).map(c=>c.end&&c.end<T?c:c.end?{id:c.id,start:c.start,bag:c.bag,end:null}:c.stops?{...c,stops:Object.fromEntries(Object.entries(c.stops).filter(([k])=>!/^p\d+$/.test(k)||trades.some(e=>'p'+e.id===k)))}:c);
+ return {cycles,trades}}
+function resetTo(){const end=v=>{const d=new Date(v+'T00:00:00');d.setDate(d.getDate()+1);return +d};
+ const info=v=>{const T=end(v);if(!fin(T))return null;const n=upTo(T),gone=db.trades.length-n.trades.length,cg=db.cycles.length-n.cycles.length,re=n.cycles.find(c=>!c.end&&db.cycles.find(x=>x.id===c.id).end);return {n,none:!gone&&!cg&&!re,text:!gone&&!cg&&!re?'Nothing to erase after that date.':`Erases ${many(gone,'trade')}${cg?` and ${many(cg,'cycle')}`:''}. Keeps ${many(n.trades.length,'trade')}.${re?` Cycle ${re.id} opens again.`:''}`}};
+ const F=sheet('Reset to a date','<p class="dim" style="font-size:15px;margin:8px 0 0">Everything dated after this day is erased. You can undo it from the Trades page.</p>'+input('Keep everything through','date',local(Date.now()-DAY),`type="date" max="${local(Date.now())}"`)+'<p id="cut" style="margin:14px 0 0"></p>','Reset',(F,err)=>{
+  const i=info(F.date.value);if(!i)return err('Pick a valid date.');if(i.none)return err('Pick an earlier date.');resetWith(i.n)});
+ const show=()=>{const i=info(F.date.value);$('cut').textContent=i?i.text:''};F.date.oninput=F.date.onchange=show;show()}
+function undoReset(){const u=undoOf();if(!u)return;const n=cleanDb(u.db);ask('Undo the reset?',`This puts back ${many(n.trades.length,'trade')} and ${many(n.cycles.length,'cycle')} from before the reset${db.trades.length?`. It replaces the ${many(db.trades.length,'trade')} on this phone now`:''}.`,'Undo reset',()=>{if(!save(n))return say('Not restored','This browser would not save it.');try{localStorage.removeItem(UKEY)}catch(e){}go({tab:'home',coin:null});refresh()})}
 function ask(title,text,yes,fn){const d=$('dlg');d.innerHTML=`<h1>${title}</h1><p>${text}</p><div class="two"><button class="btn" data-close>Cancel</button><button class="btn main" id="yes">${yes}</button></div>`;$('yes').onclick=()=>{d.close();fn()};if(!d.open)d.showModal()}
 const say=(t,x)=>{const d=$('dlg');d.innerHTML=`<h1>${t}</h1><p>${x}</p><button class="btn main" data-close>OK</button>`;if(!d.open)d.showModal()};
 function addMenu(){if(!cur()){go({tab:'home',coin:null});const b=$('bagIn');if(b)b.focus();return}
@@ -457,7 +472,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(x.del)return ask('Delete this trade?','Your PnL will change. This cannot be undone.','Delete',()=>{const t=db.trades.filter(e=>e.id!==x.del),c=cur();
   if(c&&bad(t.filter(e=>e.cyc===c.id)))return say('Not deleted','A later trade depends on this one. Delete the later one first.');if(save({...db,trades:t}))draw()});
  if(x.act==='export'){const u=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='spot-pnl-backup-'+local(Date.now())+'.json';l.click();return setTimeout(()=>URL.revokeObjectURL(u),5000)}
- const f={back:()=>go({coin:null}),import:()=>$('file').click(),add:addMenu,start,bag:bagForm,close:closeCycle,reopen,perp:perpForm,torBuy:torBuyForm,chart:()=>{$('dlg').close();go({coin:x.see})}}[x.act];
+ const f={back:()=>go({coin:null}),import:()=>$('file').click(),add:addMenu,start,bag:bagForm,close:closeCycle,reopen,resetAll,resetTo,undoReset,perp:perpForm,torBuy:torBuyForm,chart:()=>{$('dlg').close();go({coin:x.see})}}[x.act];
  if(f)f();else if(x.act)trade(x.act);
 });
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let n={cycles:[]};try{n=cleanDb(JSON.parse(await f.text()))}catch(x){}
